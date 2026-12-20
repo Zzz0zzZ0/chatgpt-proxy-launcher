@@ -24,16 +24,19 @@ if ($source -ne $exe) {
     }
     Copy-Item -LiteralPath $source -Destination $exe -Force
 }
-$icon=$exe
 $app=& $exe --locate | Select-Object -Last 1
-if ($LASTEXITCODE -eq 0 -and $app -and (Test-Path -LiteralPath $app)) { $icon=$app }
+$resolved=($LASTEXITCODE -eq 0 -and $app -and (Test-Path -LiteralPath $app))
 foreach ($link in $links) {
     $s=$shell.CreateShortcut($link)
     $s.TargetPath=$exe
     $s.WorkingDirectory=$dir
-    $s.IconLocation="$icon,0"
+    if (!(Test-Path -LiteralPath $link)) { $s.IconLocation="$exe,0" }
     $s.Arguments="--port=$Port"
     $s.Description="ChatGPT Proxy Launcher (127.0.0.1:$Port)"
     $s.Save()
     Write-Output $link
+}
+if ($resolved) {
+    & $exe --repair "--port=$Port" | Out-Host
+    if ($LASTEXITCODE -ne 0) { Write-Warning 'Check shortcut status with --shortcuts.' }
 }

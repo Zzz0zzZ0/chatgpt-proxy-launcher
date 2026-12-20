@@ -35,7 +35,23 @@
 
 手动确认的路径保存在 `%LOCALAPPDATA%\ChatGPT-Proxy\selected-path.txt`。移除此文件可恢复自动查找。未确认的非商店候选只在交互启动时询问，命令行定位返回 1 并列出候选。
 
-**可选安装**：下载 [Windows ZIP](https://github.com/Zzz0zzZ0/chatgpt-proxy-launcher/releases/latest/download/ChatGPT-Proxy-Windows.zip)，解压后在所在目录运行上表中的安装命令。脚本把启动器复制到 `%LOCALAPPDATA%\Programs\ChatGPT-Proxy`，更新时保留上一版为 `ChatGPT-Proxy.exe.bak`，在桌面和开始菜单创建快捷方式，不改变任务栏固定项。若系统限制脚本运行，直接使用独立 EXE 即可。卸载时可移除上述目录中的启动器、备份、已保存路径和自建快捷方式。
+**可选安装**：下载 [Windows ZIP](https://github.com/Zzz0zzZ0/chatgpt-proxy-launcher/releases/latest/download/ChatGPT-Proxy-Windows.zip)，解压后在所在目录运行上表中的安装命令。脚本把启动器复制到 `%LOCALAPPDATA%\Programs\ChatGPT-Proxy`，更新时保留上一版为 `ChatGPT-Proxy.exe.bak`，在桌面和开始菜单创建快捷方式，检查并修复失效的旧版快捷方式（规则见下文）。若系统限制脚本运行，直接使用独立 EXE 即可。卸载时可移除上述目录中的启动器、备份、已保存路径和自建快捷方式。
+
+## 图标和快捷方式自检
+
+安装版每次启动时从本机应用读取图标，内容发生变化时更新 `%LOCALAPPDATA%\ChatGPT-Proxy\ChatGPT.ico`。快捷方式使用这个固定路径。发布包不包含 ChatGPT 图标。只要应用还在，删除缓存后下次正常启动即可重建。
+
+在**安装目录**中打开 PowerShell，用以下命令检查或修复，无需启动 ChatGPT。
+
+```powershell
+.\ChatGPT-Proxy.exe --shortcuts 2>&1 | Out-String
+.\ChatGPT-Proxy.exe --repair --port=7890 2>&1 | Out-String
+```
+
+- `--shortcuts` 只读检查当前用户桌面、开始菜单 Programs 和任务栏固定目录下的 `ChatGPT*.lnk`。输出 `proxy` 表示目标为当前启动器且图标路径有效，`other` 表示其他程序，`stale` 表示已失效的商店版入口。未找到任务栏文件时显示 `unknown`，无法判断仅由 Windows 应用 ID 管理的固定项。
+- `--repair` 和正常启动会修复已指向本启动器的图标，并保留原有端口参数。安装版还会把指向已删除的 OpenAI.Codex 商店版本、且不带参数的旧快捷方式改为通过代理启动。有效的原版入口保持不变。便携版只维护指向自身的快捷方式。
+- 快捷方式首次修复前的副本保存在 `%LOCALAPPDATA%\ChatGPT-Proxy\Backups` 对应子目录。需要回滚时，将副本复制回原目录。旧版应用已被移除时，备份中的原路径仍然无效。
+- 退出码 3 表示有未修复的入口、任务栏指向其他程序或检查出错。工具不改写 Windows 固定列表。若任务栏仍显示旧图标，可取消固定后重新固定代理快捷方式。
 
 ## 连接检查
 
@@ -68,5 +84,7 @@ Unofficial Windows launcher for the Microsoft Store package containing ChatGPT a
 Use `--check` to test package discovery and TCP reachability without launching the app. Exit code 0 means both checks passed. This does not test authentication or WebSocket connectivity. Child tools may inherit the proxy variables. To revert, quit the app and use the original shortcut. Build with `build.cmd` on Windows with the .NET Framework 4.x compiler.
 
 Run `--locate` to print the application path, or `--select` to remember a trusted desktop executable. If the saved path is missing, the launcher checks registered Store versions, App Paths and common installation folders. Non-Store candidates require confirmation. For optional per-user shortcuts, extract the release ZIP and run `.\install.ps1 -Port 7890` in PowerShell.
+
+Use `--shortcuts` for a read-only check and `--repair` to refresh shortcuts. On launch the installed version caches the local icon and migrates broken, argument-free OpenAI.Codex Store shortcuts on the desktop, in Start and in the taskbar shortcut directory. Existing valid native shortcuts are preserved. Backups are under `%LOCALAPPDATA%\ChatGPT-Proxy\Backups`. Pins without a shortcut file cannot be verified.
 
 [MIT License](LICENSE)

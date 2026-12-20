@@ -11,11 +11,14 @@ internal static class ChatProxy {
         bool check=Array.IndexOf(args,"--check") >= 0;
         bool locate=Array.IndexOf(args,"--locate") >= 0;
         bool select=Array.IndexOf(args,"--select") >= 0;
+        bool repair=Array.IndexOf(args,"--repair") >= 0;
+        bool audit=Array.IndexOf(args,"--shortcuts") >= 0;
+        bool diagnostic=check || locate || audit || repair;
         int port=DefaultPort;
         try {
             bool specified=false;
             foreach (string arg in args) {
-                if (arg=="--check" || arg=="--locate" || arg=="--select") continue;
+                if (arg=="--shortcuts" || arg=="--repair" || arg=="--check" || arg=="--locate" || arg=="--select") continue;
                 if (specified || !arg.StartsWith("--port=",StringComparison.Ordinal) ||
                     !Int32.TryParse(arg.Substring(7),System.Globalization.NumberStyles.None,
                         System.Globalization.CultureInfo.InvariantCulture,out port) || port<1 || port>65535)
@@ -24,9 +27,15 @@ internal static class ChatProxy {
             }
             string proxy="http://127.0.0.1:"+port;
             if ((select || locate) && args.Length!=1) throw new ArgumentException("--select 和 --locate 需要单独使用。");
-            string exe=AppLocator.Resolve(!check && !locate,select);
+            if ((audit && repair) || (check && (audit || repair))) throw new ArgumentException("请选择一个诊断模式。");
+            string exe=AppLocator.Resolve(!diagnostic,select);
             if (exe==null) return 2;
             if (locate || select) { Console.WriteLine(exe); return 0; }
+            if (audit || repair) return Shortcuts.Run(exe,port,repair) ? 0 : 3;
+            if (!check) {
+                try { Shortcuts.Run(exe,port,true); }
+                catch (Exception warning) { Console.Error.WriteLine(warning.Message); }
+            }
             var info=new ProcessStartInfo(exe,"--proxy-server="+proxy);
             info.WorkingDirectory=Path.GetDirectoryName(exe);
             info.UseShellExecute=false;
@@ -47,7 +56,7 @@ internal static class ChatProxy {
             return 0;
         } catch(Exception e) {
             string message=e is SocketException ? "无法连接到本机代理 127.0.0.1:"+port+"，请确认代理已启动。" : e.Message;
-            if(check || locate) Console.Error.WriteLine(message);
+            if(diagnostic) Console.Error.WriteLine(message);
             else MessageBox.Show(message,"ChatGPT 代理启动",MessageBoxButtons.OK,MessageBoxIcon.Warning);
             return 1;
         }
